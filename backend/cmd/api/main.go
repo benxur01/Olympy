@@ -78,8 +78,6 @@ func SetupRouter(cfg *config.Config) *gin.Engine {
 	r.GET("/api/daily-questions/stats/", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"answered": 0, "streak": 0})
 	})
-	r.GET("/api/practice/questions/", handlers.GetPracticeQuestions)
-	r.POST("/api/practice/submit/", handlers.SubmitPracticeAnswer)
 	r.POST("/api/ab/track/", handlers.TrackABEvent)
 	r.GET("/api/ab/results/", handlers.GetABResults)
 
@@ -176,12 +174,15 @@ func SetupRouter(cfg *config.Config) *gin.Engine {
 		api.POST("/attempts/listening/play/", handlers.TrackListeningPlay)
 
 		// Practice
+		api.GET("/practice/questions/", handlers.GetPracticeQuestions)
 		api.POST("/practice/start/", handlers.StartPractice)
+		api.POST("/practice/submit/", handlers.SubmitPracticeAnswer)
 
 		// Billing & Subscriptions
-		api.POST("/billing/subscribe/", handlers.CreateSubscription)
-		api.POST("/billing/promo/", handlers.ApplyPromoCode)
-		api.POST("/billing/promocode/validate/", handlers.ApplyPromoCode)
+		api.POST("/billing/checkout/", handlers.CreateCheckout)
+		api.GET("/billing/subscription/status/", handlers.GetSubscriptionStatus)
+		api.POST("/billing/promo/", handlers.ValidatePromoCode)
+		api.POST("/billing/promocode/validate/", handlers.ValidatePromoCode)
 
 		// Notifications
 		api.GET("/notifications/", handlers.ListNotifications)
@@ -197,6 +198,7 @@ func SetupRouter(cfg *config.Config) *gin.Engine {
 			adminGroup.POST("/centers/:id/reject/", handlers.RejectCenter)
 			adminGroup.GET("/centers/pending-memberships/", handlers.GetAdminPendingMemberships)
 			adminGroup.GET("/users/", handlers.AdminListUsers)
+			adminGroup.POST("/users/:id/toggle-premium/", handlers.AdminSetPremium)
 			adminGroup.GET("/system/health/", handlers.AdminSystemHealth)
 			adminGroup.GET("/system/config/", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{}) })
 			adminGroup.GET("/moderation/", handlers.ListModerationFlags)

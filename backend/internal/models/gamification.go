@@ -57,9 +57,9 @@ type DailyQuestion struct {
 	SubjectID     uint        `json:"subject_id"`
 	Text          string      `gorm:"type:text;not null" json:"text"`
 	OptionsJSON   StringArray `gorm:"type:text" json:"options"`
-	CorrectAnswer string      `gorm:"size:255;not null" json:"correct_answer"`
+	CorrectAnswer string      `gorm:"size:255;not null" json:"-"` // the question is public, its answer is not
 	Points        int         `gorm:"default:10" json:"points"`
-	Explanation   string      `gorm:"type:text" json:"explanation"`
+	Explanation   string      `gorm:"type:text" json:"-"`
 	CreatedAt     time.Time   `json:"created_at"`
 }
 

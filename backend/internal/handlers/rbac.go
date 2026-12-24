@@ -3,6 +3,7 @@ package handlers
 import (
 	"olympy-backend-go/internal/database"
 	"olympy-backend-go/internal/models"
+	"slices"
 
 	"github.com/gin-gonic/gin"
 )
@@ -25,6 +26,9 @@ func currentUserIsAdmin(c *gin.Context) bool {
 	return ok && isAdmin
 }
 
+// userIsStaff reports whether the caller has a staff role in some center. Anyone gets one by
+// registering an organization, so it says nothing about the data of a particular center: check
+// that with canManageCenter, canManageOlympiad or ownQuestions.
 func userIsStaff(c *gin.Context) bool {
 	if currentUserIsAdmin(c) {
 		return true
@@ -100,4 +104,19 @@ func userManagedCenterIDs(userID uint, roles ...string) []uint {
 		ids = append(ids, id)
 	}
 	return ids
+}
+
+// ownCenterID picks a center for content that the caller creates without naming one. It
+// returns nil if the caller works in no center.
+func ownCenterID(c *gin.Context) *uint {
+	userID, ok := currentUserID(c)
+	if !ok {
+		return nil
+	}
+	ids := userManagedCenterIDs(userID, "owner", "manager", "teacher")
+	if len(ids) == 0 {
+		return nil
+	}
+	first := slices.Min(ids)
+	return &first
 }

@@ -68,6 +68,9 @@ func UpdateMe(c *gin.Context) {
 	if req.Email != nil && strings.TrimSpace(*req.Email) != "" {
 		e := strings.TrimSpace(*req.Email)
 		updates["email"] = &e
+		// A new address has not received a code. Always write the mark with the address, so
+		// that linking another one at the same moment cannot leave the mark on this one.
+		updates["email_verified"] = user.EmailVerified && user.Email != nil && *user.Email == e
 	}
 
 	if len(updates) > 0 {

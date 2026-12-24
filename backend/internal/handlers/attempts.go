@@ -435,7 +435,7 @@ func GetAttemptDetail(c *gin.Context) {
 		jsonError(c, http.StatusNotFound, "Natija topilmadi")
 		return
 	}
-	if attempt.UserID != userID && !userIsStaff(c) {
+	if attempt.UserID != userID && !canManageOlympiad(c, attempt.Olympiad) {
 		jsonError(c, http.StatusForbidden, "Ushbu natijani ko'rish huquqingiz yo'q")
 		return
 	}

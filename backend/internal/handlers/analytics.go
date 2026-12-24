@@ -94,13 +94,16 @@ func GetManagerStats(c *gin.Context) {
 	var attempts []models.TestAttempt
 	query := database.DB.Joins("JOIN olympiads ON olympiads.id = test_attempts.olympiad_id")
 	if centerID != "" && centerID != "null" {
-		if cid, ok := parseFlexUint(centerID); ok {
-			if !canManageCenter(c, cid, true) {
-				jsonError(c, http.StatusForbidden, "Ushbu markaz statistikasini ko'rish huquqingiz yo'q")
-				return
-			}
-			query = query.Where("olympiads.center_id = ?", cid)
+		cid, ok := parseFlexUint(centerID)
+		if !ok {
+			jsonError(c, http.StatusBadRequest, "Markaz ID noto'g'ri")
+			return
 		}
+		if !canManageCenter(c, cid, true) {
+			jsonError(c, http.StatusForbidden, "Ushbu markaz statistikasini ko'rish huquqingiz yo'q")
+			return
+		}
+		query = query.Where("olympiads.center_id = ?", cid)
 	} else if !currentUserIsAdmin(c) {
 		centerIDs := userManagedCenterIDs(userID, "owner", "manager", "teacher")
 		if len(centerIDs) == 0 {

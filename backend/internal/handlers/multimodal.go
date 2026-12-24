@@ -40,11 +40,11 @@ func verifyAttemptOwner(c *gin.Context, attemptID uint) bool {
 		return false
 	}
 	var attempt models.TestAttempt
-	if err := database.DB.Select("id, user_id").First(&attempt, attemptID).Error; err != nil {
+	if err := database.DB.Select("id, user_id, olympiad_id").First(&attempt, attemptID).Error; err != nil {
 		jsonError(c, http.StatusNotFound, "Test urinishi topilmadi")
 		return false
 	}
-	if attempt.UserID != userID && !userIsStaff(c) {
+	if attempt.UserID != userID && !canManageOlympiadID(c, attempt.OlympiadID) {
 		jsonError(c, http.StatusForbidden, "Ushbu urinishga javob yuborish huquqingiz yo'q")
 		return false
 	}

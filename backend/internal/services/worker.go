@@ -56,27 +56,7 @@ func checkExpiredSubscriptions() {
 
 	for _, sub := range expiredSubs {
 		err := database.DB.Transaction(func(tx *gorm.DB) error {
-			if err := tx.Model(&models.UserSubscription{}).
-				Where("id = ?", sub.ID).
-				Update("is_active", false).Error; err != nil {
-				return err
-			}
-
-			var activeCount int64
-			if err := tx.Model(&models.UserSubscription{}).
-				Where("user_id = ? AND is_active = ? AND end_date > ?", sub.UserID, true, now).
-				Count(&activeCount).Error; err != nil {
-				return err
-			}
-
-			if activeCount == 0 {
-				if err := tx.Model(&models.User{}).
-					Where("id = ?", sub.UserID).
-					Update("is_premium", false).Error; err != nil {
-					return err
-				}
-			}
-			return nil
+			return EndSubscription(tx, sub.ID, sub.UserID)
 		})
 		if err != nil {
 			log.Printf("[Worker] subscription %d cleanup error: %v", sub.ID, err)

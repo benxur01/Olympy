@@ -1,22 +1,32 @@
+# Render Blueprint: YANGI va BEPUL servislar (ma'lumotlar bazasi Supabase'da).
+#
+# Ishga tushirish: Render > New > Blueprint > shu repo > Branch: `supabase`.
+# Render uchta qiymat so'raydi: DATABASE_URL, OLYMPY_ADMIN_PHONE, OLYMPY_ADMIN_PASSWORD.
+#
+# DIQQAT:
+#   - Render bu faylni nomi mos keladigan MAVJUD servisga ham qo'llaydi. Shuning uchun
+#     eski servislar nomini (`olympy`, `olympy-api`, `olympy-db`) bu yerga yozmang.
+#   - Manzil servis nomidan yasaladi. Nom band bo'lib, Render boshqa manzil bersa, uni
+#     uch joyda almashtiring: VITE_API_BASE_URL, `/api/*` qoidasi va ALLOWED_ORIGINS.
 services:
   # ── Frontend (React/Vite static site) ─────────────────────────────────────
-  - type: static_site
-    name: olympy
+  - type: web
+    runtime: static
+    name: olympy-free
     repo: https://github.com/benxur01/Olympy
+    branch: supabase
     buildCommand: npm install && npm run build
     staticPublishPath: dist
-    pullRequestPreviewsEnabled: false
     envVars:
-      # Frontend Sentry DSN — Vite build paytida o'qiladi (VITE_ prefiks).
-      # Bo'sh bo'lsa Sentry init o'tkazib yuboriladi (graceful fallback).
-      - key: VITE_SENTRY_DSN
-        sync: false
-      # Web Push public kaliti — backend/olympy-celery servislaridagi
-      # VAPID_PUBLIC_KEY bilan BIR XIL qiymat kiritilishi shart (Render
-      # dashboard'da qo'lda). Faqat public key; VAPID_PRIVATE_KEY frontend
-      # env'iga hech qachon tushmasin.
-      - key: VITE_VAPID_PUBLIC_KEY
-        sync: false
+      # VITE_ qiymatlari build paytida o'qiladi: o'zgarsa, saytni qayta deploy qiling.
+      - key: VITE_API_BASE_URL
+        value: https://olympy-api-free.onrender.com
+      # Go backend cookie bermaydi, faqat Bearer token qabul qiladi. Bu yoqilmasa token
+      # saqlanmaydi va foydalanuvchi kirgan zahoti tizimdan chiqib qoladi.
+      - key: VITE_AUTH_ALLOW_TOKEN_STORAGE
+        value: "true"
+      # Ixtiyoriy (Dashboard > olympy-free > Environment): VITE_SENTRY_DSN,
+      # VITE_VAPID_PUBLIC_KEY (faqat public key, VAPID_PRIVATE_KEY emas).
     routes:
       # Maxfiylik siyosati — static HTML (Google Play / App Store uchun)
       - type: rewrite
@@ -25,33 +35,13 @@ services:
       - type: rewrite
         source: /privacy/
         destination: /privacy.html
-      # Backend API proxy — `prolymp.uz/api/...` so'rovlarini olympy-api
-      # servisiga uzatadi.
-      #
-      # NEGA BU YERDA: qoida avval FAQAT Render dashboard'ida qo'lda yozilgan
-      # edi, render.yaml'da esa yo'q. 2026-08-11 da konfiguratsiya API orqali
-      # sinxronlana boshlagach (scripts/sync-render-static-config.mjs, PUT
-      # "replace all" semantikasiga ega) ro'yxatga kirmagan bu qoida
-      # O'CHIRILDI va prolymp.uz/api/health/ landing page qaytara boshladi.
-      # Endi yagona manba shu fayl — sinxronlash uni saqlab qoladi.
-      #
-      # Frontend bundle API'ni to'g'ridan-to'g'ri olympy-api.onrender.com'dan
-      # so'raydi (src/services/api.js DEFAULT_API_BASE_URL), ya'ni saytning
-      # o'zi bu proxy'ga bog'liq EMAS. Lekin undan boshqa iste'molchilar
-      # foydalanadi — eski keshlangan bundle'lar, mobil ilova va to'lov
-      # webhook'lari (Click/Payme) — shuning uchun qoida saqlanadi.
-      #
-      # SHAKLI: rewrite destination'i to'liq tashqi URL bo'lishi mumkin va
-      # `*` mos kelgan qismga almashadi, ya'ni /api/health/ →
-      # https://olympy-api.onrender.com/api/health/. Destination'da `/api`
-      # prefiksi ham TURISHI SHART — backend yo'llari /api/ ostida
-      # (`.../*` deb yozilsa prefiks yo'qolib 404 bo'lardi).
-      #
-      # TARTIB: bu qoida quyidagi SPA catch-all'dan OLDIN turishi shart, aks
-      # holda /api/... ham index.html'ga tushadi.
+      # Backend API proxy: `/api/...` so'rovlarini API servisiga uzatadi. Saytning o'zi
+      # API'ni to'g'ridan-to'g'ri chaqiradi (VITE_API_BASE_URL), proxy boshqa mijozlar uchun.
+      # Destination'dagi `/api` prefiksi SHART (backend yo'llari /api/ ostida) va bu qoida
+      # quyidagi SPA catch-all'dan OLDIN turishi kerak.
       - type: rewrite
         source: /api/*
-        destination: https://olympy-api.onrender.com/api/*
+        destination: https://olympy-api-free.onrender.com/api/*
       - type: rewrite
         source: /*
         destination: /index.html
@@ -135,24 +125,22 @@ services:
   # Free tarifda doimiy disk yo'q: SQLite fayli har qayta ishga tushganda o'chib
   # ketadi, shuning uchun ma'lumotlar bazasi alohida, Supabase'da turadi.
   #
-  # DIQQAT: Render bu yerdagi o'zgarishni (`plan` ham, `envVars` ham) allaqachon
-  # yaratilgan servisga avtomatik qo'llamaydi, ularni Dashboard'da qo'lda kiriting.
-  # `sync: false` bo'lgan qiymatlar maxfiy: ular shu faylga yozilmaydi.
+  # `sync: false` bo'lgan qiymatlar maxfiy: ular shu faylga yozilmaydi. Render ularni faqat
+  # Blueprint yaratilayotganda so'raydi, keyin Dashboard'dagi Environment'da o'zgartiriladi.
   - type: web
-    name: olympy-api
+    name: olympy-api-free
     repo: https://github.com/benxur01/Olympy
     rootDir: backend
     runtime: go
     region: ohio
     plan: free
-    branch: main
+    branch: supabase
     buildCommand: go mod download && go build -o olympy-api ./cmd/api
     startCommand: ./olympy-api
-    numInstances: 1
     healthCheckPath: /api/health/
     envVars:
       # PORT bu yerda yo'q: uni Render o'zi beradi.
-      # "release" bo'lmasa, kaliti kiritilmagan webhook'lar imzosiz qabul qilinadi.
+      # "release" bo'lmasa, Telegram webhook'lari maxfiy kalitsiz ham qabul qilinadi.
       - key: GIN_MODE
         value: "release"
       - key: OLYMPY_DB_ENGINE
@@ -170,20 +158,14 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: ALLOWED_ORIGINS
-        value: "https://prolymp.uz,https://www.prolymp.uz,https://olympy.onrender.com,http://localhost:5173,http://127.0.0.1:5173"
-      # Quyidagilar ixtiyoriy: kiritilmasa, tegishli bot yoki to'lov ishlamaydi.
-      - key: TELEGRAM_AUTH_BOT_TOKEN
-        sync: false
-      - key: TELEGRAM_MANAGER_BOT_TOKEN
-        sync: false
-      - key: TELEGRAM_AUTH_WEBHOOK_SECRET
-        sync: false
-      - key: TELEGRAM_MANAGER_WEBHOOK_SECRET
-        sync: false
-      - key: CLICK_SECRET_KEY
-        sync: false
-      - key: PAYME_SECRET_KEY
-        sync: false
+        value: "https://olympy-free.onrender.com,https://prolymp.uz,https://www.prolymp.uz,http://localhost:5173,http://127.0.0.1:5173"
+      # Quyidagi kalitlar ixtiyoriy va bu yerda ataylab yo'q: Render hammasini Blueprint
+      # yaratilayotganda so'rardi. Keyin Dashboard > olympy-api-free > Environment'da
+      # qo'shing, kiritilmasa tegishli bot yoki to'lov ishlamaydi:
+      #   Telegram: TELEGRAM_AUTH_BOT_TOKEN, TELEGRAM_AUTH_WEBHOOK_SECRET,
+      #             TELEGRAM_MANAGER_BOT_TOKEN, TELEGRAM_MANAGER_WEBHOOK_SECRET
+      #   Click:    CLICK_MERCHANT_ID, CLICK_SERVICE_ID, CLICK_SECRET_KEY
+      #   Payme:    PAYME_MERCHANT_ID, PAYME_SECRET_KEY
 
 # Fon vazifalari (worker) endi Go backend ichida goroutine'lar orqali
 # ishlaydi (backend/internal/services/worker.go) — alohida Celery xizmati shart emas.

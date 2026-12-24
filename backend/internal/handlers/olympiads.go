@@ -5,11 +5,13 @@ import (
 	"net/http"
 	"olympy-backend-go/internal/database"
 	"olympy-backend-go/internal/models"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 type CreateOlympiadRequest struct {
@@ -77,7 +79,8 @@ func GetOlympiadQuestions(c *gin.Context) {
 		return
 	}
 
-	isStaff := userIsStaff(c)
+	// Staff of other centers take part like everyone else, without the answers.
+	isStaff := userIsStaff(c) && canManageOlympiad(c, olympiad)
 	if olympiad.Status == "draft" && !isStaff {
 		jsonError(c, http.StatusForbidden, "Ushbu olimpiada hali faollashtirilmagan")
 		return
@@ -193,12 +196,14 @@ func CreateOlympiad(c *gin.Context) {
 		return
 	}
 	if centerPtr == nil && !currentUserIsAdmin(c) {
-		if uid, ok := currentUserID(c); ok {
-			ids := userManagedCenterIDs(uid, "owner", "manager", "teacher")
-			if len(ids) > 0 {
-				centerPtr = &ids[0]
-			}
+		if centerPtr = ownCenterID(c); centerPtr == nil {
+			jsonError(c, http.StatusForbidden, "Olimpiada yaratish uchun markaz xodimi bo'lishingiz kerak")
+			return
 		}
+	}
+	questionIDs, ok := questionsToAttach(c, req.QuestionIDs, 0)
+	if !ok {
+		return
 	}
 
 	var subjectPtr *uint
@@ -259,28 +264,67 @@ func CreateOlympiad(c *gin.Context) {
 		return
 	}
 
-	// Attach pre-selected question bank IDs if provided
-	for idx, rawQID := range req.QuestionIDs {
-		if qid, ok := parseFlexUint(rawQID); ok {
-			database.DB.Model(&models.Question{}).Where("id = ?", qid).Updates(map[string]interface{}{
-				"olympiad_id": olympiad.ID,
-				"order":       idx + 1,
-			})
-		}
-	}
+	attachQuestions(olympiad.ID, questionIDs)
 
 	database.DB.Preload("Center").Preload("Subject").First(&olympiad, olympiad.ID)
 	c.JSON(http.StatusCreated, SerializeOlympiad(olympiad))
 }
 
+// canManageOlympiad reports whether the caller works in the olympiad's center. An olympiad
+// without a center belongs to the platform, so only admins manage it.
 func canManageOlympiad(c *gin.Context, olympiad models.Olympiad) bool {
 	if currentUserIsAdmin(c) {
 		return true
 	}
-	if olympiad.CenterID != nil {
-		return canManageCenter(c, *olympiad.CenterID, true)
+	return olympiad.CenterID != nil && canManageCenter(c, *olympiad.CenterID, true)
+}
+
+func canManageOlympiadID(c *gin.Context, olympiadID uint) bool {
+	var olympiad models.Olympiad // stays without a center if it is not found
+	database.DB.Select("id, center_id").First(&olympiad, olympiadID)
+	return canManageOlympiad(c, olympiad)
+}
+
+// questionsToAttach returns the listed questions that exist. Attaching moves a question and
+// shows its answer to the olympiad's staff, so each one must be the caller's own or be in this
+// olympiad already. Otherwise it answers the request with an error and returns false.
+func questionsToAttach(c *gin.Context, rawIDs []interface{}, olympiadID uint) ([]uint, bool) {
+	listed := make([]uint, 0, len(rawIDs))
+	for _, raw := range rawIDs {
+		if id, ok := parseFlexUint(raw); ok {
+			listed = append(listed, id)
+		}
 	}
-	return userIsStaff(c)
+	if len(listed) == 0 {
+		return nil, true
+	}
+
+	var existing, allowed []uint
+	find := func(ids *[]uint, query *gorm.DB) error {
+		return query.Model(&models.Question{}).Where("id IN ?", listed).Pluck("id", ids).Error
+	}
+	err := find(&existing, database.DB)
+	if err == nil {
+		err = find(&allowed, database.DB.Where(ownQuestions(c).Or("olympiad_id = ?", olympiadID)))
+	}
+	if err != nil {
+		jsonError(c, http.StatusInternalServerError, "Savollarni tekshirishda xatolik")
+		return nil, false
+	}
+	if len(allowed) != len(existing) {
+		jsonError(c, http.StatusForbidden, "Tanlangan savollardan foydalanish huquqingiz yo'q")
+		return nil, false
+	}
+	return slices.DeleteFunc(listed, func(id uint) bool { return !slices.Contains(allowed, id) }), true
+}
+
+func attachQuestions(olympiadID uint, questionIDs []uint) {
+	for idx, id := range questionIDs {
+		database.DB.Model(&models.Question{}).Where("id = ?", id).Updates(map[string]interface{}{
+			"olympiad_id": olympiadID,
+			"order":       idx + 1,
+		})
+	}
 }
 
 func UpdateOlympiad(c *gin.Context) {
@@ -304,6 +348,11 @@ func UpdateOlympiad(c *gin.Context) {
 		jsonError(c, http.StatusBadRequest, "Noto'g'ri ma'lumot")
 		return
 	}
+	rawQuestionIDs, _ := raw["question_ids"].([]interface{})
+	questionIDs, ok := questionsToAttach(c, rawQuestionIDs, olympiad.ID)
+	if !ok {
+		return
+	}
 
 	updates := map[string]interface{}{}
 	for _, key := range []string{"title", "description", "test_level", "test_type", "exam_format", "duration_minutes", "passing_score", "camera_proctoring_enabled", "voice_proctoring_enabled"} {
@@ -321,16 +370,7 @@ func UpdateOlympiad(c *gin.Context) {
 		database.DB.Model(&olympiad).Updates(updates)
 	}
 
-	if qIDsRaw, ok := raw["question_ids"].([]interface{}); ok {
-		for idx, item := range qIDsRaw {
-			if qid, ok := parseFlexUint(item); ok {
-				database.DB.Model(&models.Question{}).Where("id = ?", qid).Updates(map[string]interface{}{
-					"olympiad_id": olympiad.ID,
-					"order":       idx + 1,
-				})
-			}
-		}
-	}
+	attachQuestions(olympiad.ID, questionIDs)
 
 	database.DB.Preload("Center").Preload("Subject").First(&olympiad, olympiad.ID)
 	c.JSON(http.StatusOK, SerializeOlympiad(olympiad))

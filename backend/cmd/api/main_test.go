@@ -13,9 +13,14 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// testClient numbers the address that requests come from. Every test gets its own, because
+// the rate limiter counts requests per address for the whole process.
+var testClient int
+
 func setupTestApp(t *testing.T) (*gin.Engine, *config.Config) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
+	testClient++
 
 	cfg := newTestConfig(t)
 	if cfg.DBEngine == config.EnginePostgres {
@@ -38,6 +43,7 @@ func performJSON(router *gin.Engine, method, path string, body interface{}, toke
 		reqBody = bytes.NewReader(nil)
 	}
 	req := httptest.NewRequest(method, path, reqBody)
+	req.RemoteAddr = fmt.Sprintf("192.0.2.%d:1234", testClient)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}

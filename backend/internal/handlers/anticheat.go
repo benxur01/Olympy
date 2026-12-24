@@ -191,7 +191,7 @@ func RecordEvidence(c *gin.Context) {
 		jsonError(c, http.StatusNotFound, "Sessiya topilmadi")
 		return
 	}
-	if session.UserID != userID && !userIsStaff(c) {
+	if session.UserID != userID && !canManageOlympiadID(c, session.OlympiadID) {
 		jsonError(c, http.StatusForbidden, "Ushbu sessiyaga dalil yozish huquqingiz yo'q")
 		return
 	}
@@ -298,6 +298,10 @@ func TerminateSession(c *gin.Context) {
 	var session models.TestSession
 	if err := database.DB.First(&session, req.SessionID).Error; err != nil {
 		jsonError(c, http.StatusNotFound, "Sessiya topilmadi")
+		return
+	}
+	if !canManageOlympiadID(c, session.OlympiadID) {
+		jsonError(c, http.StatusForbidden, "Ushbu sessiyani to'xtatish huquqingiz yo'q")
 		return
 	}
 

@@ -53,12 +53,18 @@ func GenerateAndSaveOTP(phone string, purpose string, email string) (string, err
 
 // VerifyOTP atomically validates code, enforces attempts limit, and prevents replay.
 func VerifyOTP(phone string, purpose string, inputCode string) (bool, error) {
+	_, err := UseOTP(phone, purpose, inputCode)
+	return err == nil, err
+}
+
+// UseOTP is VerifyOTP for callers that need to know what the code was issued for. Trust the
+// returned record and not the request, which can name another email address.
+func UseOTP(phone string, purpose string, inputCode string) (models.OTPVerification, error) {
 	var verifyErr error
-	var verified bool
+	var record models.OTPVerification
 
 	err := database.DB.Transaction(func(tx *gorm.DB) error {
 		// Lock the code so parallel guesses cannot get past the attempts limit.
-		var record models.OTPVerification
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 			Where("phone = ? AND purpose = ? AND is_used = ?", phone, purpose, false).
 			Order("id DESC").
@@ -103,17 +109,14 @@ func VerifyOTP(phone string, purpose string, inputCode string) (bool, error) {
 		}
 		if res.RowsAffected == 0 {
 			verifyErr = errors.New("tasdiqlash kodi allaqachon ishlatilgan")
-			return nil
 		}
-
-		verified = true
 		return nil
 	})
+	if err == nil {
+		err = verifyErr
+	}
 	if err != nil {
-		return false, err
+		return models.OTPVerification{}, err
 	}
-	if verifyErr != nil {
-		return false, verifyErr
-	}
-	return verified, nil
+	return record, nil
 }

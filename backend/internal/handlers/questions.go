@@ -7,6 +7,7 @@ import (
 	"olympy-backend-go/internal/models"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 type CreateQuestionRequest struct {
@@ -26,6 +27,27 @@ type CreateQuestionRequest struct {
 	Explanation   string      `json:"explanation"`
 }
 
+// ownQuestions selects the questions that the caller may change: those of the centers where
+// the caller works. A question without a center belongs to the center of its olympiad. The
+// shared bank, with neither center nor olympiad, belongs to the admins.
+func ownQuestions(c *gin.Context) *gorm.DB {
+	if currentUserIsAdmin(c) {
+		return database.DB.Where("1 = 1")
+	}
+	userID, _ := currentUserID(c)
+	centerIDs := userManagedCenterIDs(userID, "owner", "manager", "teacher")
+	return database.DB.Where(
+		"(center_id IN ? OR (center_id IS NULL AND olympiad_id IN (?)))",
+		centerIDs, database.DB.Model(&models.Olympiad{}).Select("id").Where("center_id IN ?", centerIDs),
+	)
+}
+
+func canManageQuestion(c *gin.Context, questionID uint) bool {
+	var count int64
+	err := ownQuestions(c).Model(&models.Question{}).Where("id = ?", questionID).Count(&count).Error
+	return err == nil && count > 0
+}
+
 func ListQuestions(c *gin.Context) {
 	if !userIsStaff(c) {
 		jsonError(c, http.StatusForbidden, "Savollar bankiga faqat xodimlar kira oladi")
@@ -39,20 +61,19 @@ func ListQuestions(c *gin.Context) {
 		query = query.Where("olympiad_id = ?", olympiadID)
 	}
 	if centerID := c.Query("center"); centerID != "" && centerID != "null" && centerID != "undefined" {
-		if cid, ok := parseFlexUint(centerID); ok && !canManageCenter(c, cid, true) {
+		cid, ok := parseFlexUint(centerID)
+		if !ok {
+			jsonError(c, http.StatusBadRequest, "Markaz ID noto'g'ri")
+			return
+		}
+		if !canManageCenter(c, cid, true) {
 			jsonError(c, http.StatusForbidden, "Ushbu markaz savollarini ko'rish huquqingiz yo'q")
 			return
 		}
-		query = query.Where("center_id = ?", centerID)
-	} else if !currentUserIsAdmin(c) {
-		if uid, ok := currentUserID(c); ok {
-			ids := userManagedCenterIDs(uid, "owner", "manager", "teacher")
-			if len(ids) > 0 {
-				query = query.Where("center_id IN ? OR center_id IS NULL", ids)
-			} else {
-				query = query.Where("center_id IS NULL")
-			}
-		}
+		query = query.Where("center_id = ?", cid)
+	} else {
+		// All staff may read the shared bank.
+		query = query.Where(ownQuestions(c).Or("center_id IS NULL AND olympiad_id IS NULL"))
 	}
 
 	if err := query.Order(`"order" ASC, id ASC`).Find(&questions).Error; err != nil {
@@ -101,12 +122,18 @@ func CreateQuestion(c *gin.Context) {
 			jsonError(c, http.StatusNotFound, "Olimpiada topilmadi")
 			return
 		}
-		if ol.CenterID != nil && !canManageCenter(c, *ol.CenterID, true) {
+		if !canManageOlympiad(c, ol) {
 			jsonError(c, http.StatusForbidden, "Ushbu olimpiadaga savol qo'shish huquqingiz yo'q")
 			return
 		}
 		if centerPtr == nil {
 			centerPtr = ol.CenterID
+		}
+	}
+	if centerPtr == nil && !currentUserIsAdmin(c) {
+		if centerPtr = ownCenterID(c); centerPtr == nil {
+			jsonError(c, http.StatusForbidden, "Savol qo'shish uchun markaz xodimi bo'lishingiz kerak")
+			return
 		}
 	}
 
@@ -160,7 +187,7 @@ func UpdateQuestion(c *gin.Context) {
 		jsonError(c, http.StatusNotFound, "Savol topilmadi")
 		return
 	}
-	if q.CenterID != nil && !canManageCenter(c, *q.CenterID, true) {
+	if !canManageQuestion(c, q.ID) {
 		jsonError(c, http.StatusForbidden, "Ushbu savolni tahrirlash huquqingiz yo'q")
 		return
 	}
@@ -214,7 +241,7 @@ func DeleteQuestion(c *gin.Context) {
 		jsonError(c, http.StatusNotFound, "Savol topilmadi")
 		return
 	}
-	if q.CenterID != nil && !canManageCenter(c, *q.CenterID, true) {
+	if !canManageQuestion(c, q.ID) {
 		jsonError(c, http.StatusForbidden, "Ushbu savolni o'chirish huquqingiz yo'q")
 		return
 	}

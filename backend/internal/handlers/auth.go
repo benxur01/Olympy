@@ -74,8 +74,7 @@ type LinkEmailRequest struct {
 }
 
 type ConfirmEmailRequest struct {
-	Email string `json:"email" binding:"required,email"`
-	Code  string `json:"code" binding:"required"`
+	Code string `json:"code" binding:"required"`
 }
 
 func Register(cfg *config.Config) gin.HandlerFunc {
@@ -533,28 +532,26 @@ func ConfirmEmailLink(c *gin.Context) {
 
 	var req ConfirmEmailRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		jsonError(c, http.StatusBadRequest, "Email va kod majburiy")
+		jsonError(c, http.StatusBadRequest, "Kod majburiy")
 		return
 	}
 
 	var user models.User
 	database.DB.First(&user, userID)
 
-	ok, err := services.VerifyOTP(user.NormalizedPhone, "email_link", req.Code)
-	if !ok || err != nil {
-		msg := "Kod noto'g'ri"
-		if err != nil {
-			msg = err.Error()
-		}
-		jsonError(c, http.StatusBadRequest, msg)
+	otp, err := services.UseOTP(user.NormalizedPhone, "email_link", req.Code)
+	if err != nil {
+		jsonError(c, http.StatusBadRequest, err.Error())
 		return
 	}
 
-	emailStr := req.Email
-	database.DB.Model(&user).Updates(map[string]interface{}{
-		"email":          &emailStr,
+	if err := database.DB.Model(&user).Updates(map[string]interface{}{
+		"email":          otp.Email,
 		"email_verified": true,
-	})
+	}).Error; err != nil {
+		jsonError(c, http.StatusConflict, "Bu email band")
+		return
+	}
 	database.DB.First(&user, userID)
 
 	c.JSON(http.StatusOK, gin.H{

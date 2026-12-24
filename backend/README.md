@@ -63,3 +63,17 @@ The HTTP tests also run against Postgres. Each test uses its own temporary schem
 ```bash
 OLYMPY_TEST_DATABASE_URL='postgresql://user:password@localhost:5432/dbname?sslmode=disable' go test ./...
 ```
+
+## Payments and premium
+
+Premium is given only when Click or Payme confirms a payment with a signed request, or by an admin in the admin panel. Checkout itself only creates an unpaid order.
+
+| Variable | Value |
+| --- | --- |
+| `PAYME_MERCHANT_ID`, `PAYME_SECRET_KEY` | Payme Business: ID and key of the web cash register |
+| `CLICK_MERCHANT_ID`, `CLICK_SERVICE_ID`, `CLICK_SECRET_KEY` | Click merchant cabinet |
+
+- In Payme's settings enter `https://<api-host>/api/billing/payme/` as the endpoint and `order_id` as the account field.
+- In Click's settings enter `https://<api-host>/api/billing/click/` as both the Prepare and the Complete URL.
+- Without the keys checkout is refused and webhook requests are rejected, in development too.
+- A refund in Payme's cabinet also ends the premium it paid for. Click's SHOP API has no request for refunds, so after a Click refund take the premium away in the admin panel.
