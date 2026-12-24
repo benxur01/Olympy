@@ -11,10 +11,13 @@ import (
 
 type Config struct {
 	Port           string
-	DBEngine       string
-	DBName         string
+	DBEngine       string // EngineSQLite or EnginePostgres
+	DBName         string // SQLite file
+	DatabaseURL    string // Postgres connection URL
 	JWTSecret      string
 	AllowedOrigins string
+	AdminPhone     string
+	AdminPassword  string
 }
 
 func generateEphemeralSecret() string {
@@ -33,9 +36,9 @@ func LoadConfig() *Config {
 		port = "8000"
 	}
 
-	dbEngine := os.Getenv("OLYMPY_DB_ENGINE")
-	if dbEngine == "" {
-		dbEngine = "sqlite"
+	dbEngine, databaseURL, err := resolveDatabase(os.Getenv("OLYMPY_DB_ENGINE"), os.Getenv("DATABASE_URL"))
+	if err != nil {
+		log.Fatalf("Invalid database settings: %v", err)
 	}
 
 	dbName := os.Getenv("OLYMPY_DB_NAME")
@@ -61,7 +64,10 @@ func LoadConfig() *Config {
 		Port:           port,
 		DBEngine:       dbEngine,
 		DBName:         dbName,
+		DatabaseURL:    databaseURL,
 		JWTSecret:      jwtSecret,
 		AllowedOrigins: allowedOrigins,
+		AdminPhone:     os.Getenv("OLYMPY_ADMIN_PHONE"),
+		AdminPassword:  os.Getenv("OLYMPY_ADMIN_PASSWORD"),
 	}
 }

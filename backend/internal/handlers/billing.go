@@ -23,7 +23,7 @@ type PromoCodeRequest struct {
 
 func ListPlans(c *gin.Context) {
 	var plans []models.SubscriptionPlan
-	if err := database.DB.Where("is_active = ?", true).Find(&plans).Error; err != nil {
+	if err := database.DB.Where("is_active = ?", true).Order("id").Find(&plans).Error; err != nil {
 		jsonError(c, http.StatusInternalServerError, "Tariflarni yuklashda xatolik")
 		return
 	}

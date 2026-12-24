@@ -28,7 +28,7 @@ type EvidenceSnapshot struct {
 	ID          uint      `gorm:"primaryKey" json:"id"`
 	SessionID   uint      `gorm:"not null;index" json:"session_id"`
 	Reason      string    `gorm:"size:120;not null" json:"reason"` // tab_switch, multiple_faces, no_face, audio_detected
-	Confidence  float64   `gorm:"default:1.0" json:"confidence"`
+	Confidence  float64   `gorm:"default:1" json:"confidence"`
 	ImageURL    string    `gorm:"size:500" json:"image_url"`
 	Metadata    string    `gorm:"type:text" json:"metadata"` // JSON with audio level, coordinates, etc.
 	CreatedAt   time.Time `gorm:"index" json:"created_at"`

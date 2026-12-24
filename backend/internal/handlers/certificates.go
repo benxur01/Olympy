@@ -68,7 +68,7 @@ func DownloadCertificate(c *gin.Context) {
 func downloadCertificateByID(c *gin.Context, attemptID string) {
 
 	var attempt models.TestAttempt
-	if err := database.DB.Preload("User").Preload("Olympiad").First(&attempt, attemptID).Error; err != nil {
+	if err := database.DB.Preload("User").Preload("Olympiad").First(&attempt, "id = ?", attemptID).Error; err != nil {
 		jsonError(c, http.StatusNotFound, "Natija topilmadi")
 		return
 	}

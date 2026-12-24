@@ -42,7 +42,7 @@ func ResolveFlag(c *gin.Context) {
 	_ = c.ShouldBindJSON(&req)
 
 	var flag models.ModerationFlag
-	if err := database.DB.First(&flag, flagID).Error; err != nil {
+	if err := database.DB.First(&flag, "id = ?", flagID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Bayroq topilmadi"})
 		return
 	}
@@ -63,7 +63,7 @@ func DismissFlag(c *gin.Context) {
 	userID := userIDVal.(uint)
 
 	var flag models.ModerationFlag
-	if err := database.DB.First(&flag, flagID).Error; err != nil {
+	if err := database.DB.First(&flag, "id = ?", flagID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Bayroq topilmadi"})
 		return
 	}

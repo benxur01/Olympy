@@ -16,7 +16,7 @@ type PracticeSubmitRequest struct {
 
 func GetPracticeQuestions(c *gin.Context) {
 	var questions []models.Question
-	query := database.DB.Limit(20)
+	query := database.DB.Order("id").Limit(20)
 
 	if subject := strings.TrimSpace(c.Query("subject")); subject != "" {
 		query = query.Where("subject = ?", subject)
@@ -32,7 +32,7 @@ func GetPracticeQuestions(c *gin.Context) {
 
 func StartPractice(c *gin.Context) {
 	var questions []models.Question
-	database.DB.Limit(10).Find(&questions)
+	database.DB.Order("id").Limit(10).Find(&questions)
 	out := make([]gin.H, 0, len(questions))
 	for _, q := range questions {
 		out = append(out, SerializeQuestion(q, false))

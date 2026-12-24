@@ -131,35 +131,47 @@ services:
         value: "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; img-src 'self' data: blob: https:; connect-src 'self' https://api.prolymp.uz https://*.onrender.com https://*.sentry.io https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; font-src 'self' data: https://fonts.gstatic.com; frame-ancestors 'none'"
 
   # ── Backend API (Go + Gin) ────────────────────────────────────────────────
-  - type: web_service
+  # Render'ning "free" tarifi va Supabase'ning bepul Postgres'i uchun sozlangan.
+  # Free tarifda doimiy disk yo'q: SQLite fayli har qayta ishga tushganda o'chib
+  # ketadi, shuning uchun ma'lumotlar bazasi alohida, Supabase'da turadi.
+  #
+  # DIQQAT: Render bu yerdagi o'zgarishni (`plan` ham, `envVars` ham) allaqachon
+  # yaratilgan servisga avtomatik qo'llamaydi, ularni Dashboard'da qo'lda kiriting.
+  # `sync: false` bo'lgan qiymatlar maxfiy: ular shu faylga yozilmaydi.
+  - type: web
     name: olympy-api
     repo: https://github.com/benxur01/Olympy
     rootDir: backend
-    env: go
+    runtime: go
     region: ohio
-    plan: starter
+    plan: free
     branch: main
     buildCommand: go mod download && go build -o olympy-api ./cmd/api
     startCommand: ./olympy-api
     numInstances: 1
     healthCheckPath: /api/health/
     envVars:
+      # PORT bu yerda yo'q: uni Render o'zi beradi.
+      # "release" bo'lmasa, kaliti kiritilmagan webhook'lar imzosiz qabul qilinadi.
+      - key: GIN_MODE
+        value: "release"
       - key: OLYMPY_DB_ENGINE
-        value: "sqlite"
-      - key: OLYMPY_DB_NAME
-        value: "olympy.db"
+        value: "postgres"
+      # Supabase: Connect -> Session pooler (5432-port). "Direct connection" faqat
+      # IPv6'da ishlaydi. Supabase loyihasini shu servis yonida oching: us-east-2 (Ohio).
+      - key: DATABASE_URL
+        sync: false
+      # Birinchi admin server ishga tushganda shu ma'lumotlar bilan yaratiladi
+      # (parol kamida 12 belgi).
+      - key: OLYMPY_ADMIN_PHONE
+        sync: false
+      - key: OLYMPY_ADMIN_PASSWORD
+        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: ALLOWED_ORIGINS
         value: "https://prolymp.uz,https://www.prolymp.uz,https://olympy.onrender.com,http://localhost:5173,http://127.0.0.1:5173"
-      - key: GOOGLE_CLIENT_ID
-        sync: false
-      - key: CLOUDINARY_CLOUD_NAME
-        sync: false
-      - key: CLOUDINARY_API_KEY
-        sync: false
-      - key: CLOUDINARY_API_SECRET
-        sync: false
+      # Quyidagilar ixtiyoriy: kiritilmasa, tegishli bot yoki to'lov ishlamaydi.
       - key: TELEGRAM_AUTH_BOT_TOKEN
         sync: false
       - key: TELEGRAM_MANAGER_BOT_TOKEN
@@ -168,19 +180,7 @@ services:
         sync: false
       - key: TELEGRAM_MANAGER_WEBHOOK_SECRET
         sync: false
-      - key: GEMINI_API_KEY
-        sync: false
-      - key: JUDGE0_URL
-        sync: false
-      - key: JUDGE0_API_KEY
-        sync: false
-      - key: CLICK_SERVICE_ID
-        sync: false
-      - key: CLICK_MERCHANT_ID
-        sync: false
       - key: CLICK_SECRET_KEY
-        sync: false
-      - key: PAYME_MERCHANT_ID
         sync: false
       - key: PAYME_SECRET_KEY
         sync: false

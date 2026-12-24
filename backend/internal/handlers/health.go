@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"net/http"
 	"olympy-backend-go/internal/database"
 	"time"
@@ -9,9 +10,14 @@ import (
 )
 
 func HealthCheck(c *gin.Context) {
+	// Render fails a health check that takes longer than five seconds, so a database
+	// that hangs must not hold up the answer.
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 3*time.Second)
+	defer cancel()
+
 	dbStatus := "ok"
 	sqlDB, err := database.DB.DB()
-	if err != nil || sqlDB.Ping() != nil {
+	if err != nil || sqlDB.PingContext(ctx) != nil {
 		dbStatus = "unreachable"
 	}
 

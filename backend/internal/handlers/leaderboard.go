@@ -18,7 +18,7 @@ func GetLeaderboard(c *gin.Context) {
 		query = query.Where("olympiad_id = ?", olympiadID)
 	}
 
-	query.Order("score DESC, percentage DESC, time_spent_seconds ASC").Limit(50).Find(&attempts)
+	query.Order("score DESC, percentage DESC, time_spent_seconds ASC, id").Limit(50).Find(&attempts)
 
 	entries := make([]gin.H, 0, len(attempts))
 	for i, att := range attempts {

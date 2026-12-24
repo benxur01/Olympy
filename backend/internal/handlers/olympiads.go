@@ -62,7 +62,7 @@ func ListOlympiads(c *gin.Context) {
 func GetOlympiad(c *gin.Context) {
 	id := c.Param("id")
 	var olympiad models.Olympiad
-	if err := database.DB.Preload("Center").Preload("Subject").First(&olympiad, id).Error; err != nil {
+	if err := database.DB.Preload("Center").Preload("Subject").First(&olympiad, "id = ?", id).Error; err != nil {
 		jsonError(c, http.StatusNotFound, "Olimpiada topilmadi")
 		return
 	}
@@ -72,7 +72,7 @@ func GetOlympiad(c *gin.Context) {
 func GetOlympiadQuestions(c *gin.Context) {
 	olympiadID := c.Param("id")
 	var olympiad models.Olympiad
-	if err := database.DB.First(&olympiad, olympiadID).Error; err != nil {
+	if err := database.DB.First(&olympiad, "id = ?", olympiadID).Error; err != nil {
 		jsonError(c, http.StatusNotFound, "Olimpiada topilmadi")
 		return
 	}
@@ -84,7 +84,7 @@ func GetOlympiadQuestions(c *gin.Context) {
 	}
 
 	var questions []models.Question
-	database.DB.Where("olympiad_id = ?", olympiad.ID).Order("`order` ASC, id ASC").Find(&questions)
+	database.DB.Where("olympiad_id = ?", olympiad.ID).Order(`"order" ASC, id ASC`).Find(&questions)
 
 	now := time.Now().UTC()
 
@@ -290,7 +290,7 @@ func UpdateOlympiad(c *gin.Context) {
 	}
 	id := c.Param("id")
 	var olympiad models.Olympiad
-	if err := database.DB.First(&olympiad, id).Error; err != nil {
+	if err := database.DB.First(&olympiad, "id = ?", id).Error; err != nil {
 		jsonError(c, http.StatusNotFound, "Olimpiada topilmadi")
 		return
 	}
@@ -343,7 +343,7 @@ func DeleteOlympiad(c *gin.Context) {
 	}
 	id := c.Param("id")
 	var olympiad models.Olympiad
-	if err := database.DB.First(&olympiad, id).Error; err != nil {
+	if err := database.DB.First(&olympiad, "id = ?", id).Error; err != nil {
 		jsonError(c, http.StatusNotFound, "Olimpiada topilmadi")
 		return
 	}
@@ -365,7 +365,7 @@ func setOlympiadStatus(c *gin.Context, status string, msg string) {
 	}
 	id := c.Param("id")
 	var olympiad models.Olympiad
-	if err := database.DB.First(&olympiad, id).Error; err != nil {
+	if err := database.DB.First(&olympiad, "id = ?", id).Error; err != nil {
 		jsonError(c, http.StatusNotFound, "Olimpiada topilmadi")
 		return
 	}
@@ -378,7 +378,7 @@ func setOlympiadStatus(c *gin.Context, status string, msg string) {
 		jsonError(c, http.StatusInternalServerError, "Holatni saqlashda xatolik")
 		return
 	}
-	database.DB.Preload("Center").Preload("Subject").First(&olympiad, id)
+	database.DB.Preload("Center").Preload("Subject").First(&olympiad, "id = ?", id)
 	c.JSON(http.StatusOK, gin.H{"message": msg, "olympiad": SerializeOlympiad(olympiad)})
 }
 
@@ -396,7 +396,7 @@ func FinishOlympiad(c *gin.Context) {
 
 func ListSubjects(c *gin.Context) {
 	var subjects []models.Subject
-	database.DB.Find(&subjects)
+	database.DB.Order("id").Find(&subjects)
 	c.JSON(http.StatusOK, subjects)
 }
 

@@ -143,7 +143,7 @@ func CompleteOnboardingFlag(c *gin.Context) {
 
 func GetActivityLeaderboard(c *gin.Context) {
 	var users []models.User
-	if err := database.DB.Where("is_active = ?", true).Order("coins DESC, streak_count DESC").Limit(20).Find(&users).Error; err != nil {
+	if err := database.DB.Where("is_active = ?", true).Order("coins DESC, streak_count DESC, id").Limit(20).Find(&users).Error; err != nil {
 		jsonError(c, http.StatusInternalServerError, "Reytingni yuklashda xatolik")
 		return
 	}
@@ -187,7 +187,7 @@ func GetMyRewards(c *gin.Context) {
 	}
 
 	var products []models.RewardProduct
-	database.DB.Where("is_active = ?", true).Find(&products)
+	database.DB.Where("is_active = ?", true).Order("id").Find(&products)
 
 	c.JSON(http.StatusOK, gin.H{
 		"coins":    user.Coins,
@@ -230,7 +230,7 @@ func GetTeacherStudents(c *gin.Context) {
 		}
 		query = query.Where("center_id IN ?", centerIDs)
 	}
-	query.Find(&members)
+	query.Order("id").Find(&members)
 
 	results := make([]gin.H, 0, len(members))
 	for _, m := range members {

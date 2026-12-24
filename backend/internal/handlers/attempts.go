@@ -15,6 +15,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type SubmitAnswerItem struct {
@@ -239,6 +240,12 @@ func SubmitAttempt(c *gin.Context) {
 
 	errDuplicateAttempt := errors.New("duplicate attempt")
 	txErr := database.DB.Transaction(func(tx *gorm.DB) error {
+		// Lock the user so parallel submissions run one at a time; otherwise they
+		// all pass the duplicate check before any of them is saved.
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").First(&models.User{}, userID).Error; err != nil {
+			return err
+		}
+
 		var existingCount int64
 		if err := tx.Model(&models.TestAttempt{}).
 			Where("user_id = ? AND olympiad_id = ? AND status = ?", userID, olympiad.ID, "submitted").
@@ -424,7 +431,7 @@ func GetAttemptDetail(c *gin.Context) {
 	}
 	id := c.Param("id")
 	var attempt models.TestAttempt
-	if err := database.DB.Preload("Olympiad").Preload("Answers.Question").First(&attempt, id).Error; err != nil {
+	if err := database.DB.Preload("Olympiad").Preload("Answers.Question").First(&attempt, "id = ?", id).Error; err != nil {
 		jsonError(c, http.StatusNotFound, "Natija topilmadi")
 		return
 	}

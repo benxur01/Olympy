@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 // StringArray custom type for JSON field in SQLite/Postgres
@@ -37,8 +39,8 @@ func (a *StringArray) Scan(value interface{}) error {
 type User struct {
 	ID                  uint        `gorm:"primaryKey" json:"id"`
 	FullName            string      `gorm:"size:120;not null" json:"full_name"`
-	FirstName           string      `gorm:"size:60" json:"first_name"`
-	LastName            string      `gorm:"size:60" json:"last_name"`
+	FirstName           string      `gorm:"size:120" json:"first_name"`
+	LastName            string      `gorm:"size:120" json:"last_name"`
 	Username            *string     `gorm:"size:32;uniqueIndex" json:"username,omitempty"`
 	Phone               string      `gorm:"size:20;uniqueIndex;not null" json:"phone"`
 	NormalizedPhone     string      `gorm:"size:20;uniqueIndex;not null" json:"normalized_phone"`
@@ -66,8 +68,8 @@ type EducationCenter struct {
 	Name             string      `gorm:"size:120;not null" json:"name"`
 	Slug             string      `gorm:"size:120;uniqueIndex" json:"slug"`
 	Description      string      `gorm:"type:text" json:"description"`
-	OrganizationType string      `gorm:"size:60;default:'O\\'quv markaz'" json:"organization_type"`
-	Country          string      `gorm:"size:80;default:'O\\'zbekiston'" json:"country"`
+	OrganizationType string      `gorm:"size:60" json:"organization_type"`
+	Country          string      `gorm:"size:80" json:"country"`
 	Region           string      `gorm:"size:100" json:"region"`
 	District         string      `gorm:"size:100" json:"district"`
 	City             string      `gorm:"size:100" json:"city"`
@@ -79,9 +81,22 @@ type EducationCenter struct {
 	Status           string      `gorm:"size:20;default:'pending'" json:"status"` // pending, approved, rejected
 	IsPremium        bool        `gorm:"default:false" json:"is_premium"`
 	LogoURL          string      `gorm:"size:500" json:"logo_url"`
-	Rating           float64     `gorm:"default:5.0" json:"rating"`
+	Rating           float64     `gorm:"default:5" json:"rating"`
 	CreatedAt        time.Time   `json:"created_at"`
 	UpdatedAt        time.Time   `json:"updated_at"`
+}
+
+// BeforeCreate fills in the usual organization type and country. These are not column
+// defaults because GORM's SQLite migrator cannot read a default that contains an
+// apostrophe: the next start failed while rebuilding the table.
+func (c *EducationCenter) BeforeCreate(*gorm.DB) error {
+	if c.OrganizationType == "" {
+		c.OrganizationType = "O'quv markaz"
+	}
+	if c.Country == "" {
+		c.Country = "O'zbekiston"
+	}
+	return nil
 }
 
 // CenterMembership matching centers.CenterMembership
@@ -144,7 +159,7 @@ type Question struct {
 	Text          string      `gorm:"type:text;not null" json:"text"`
 	QuestionType  string      `gorm:"size:30;default:'mcq'" json:"question_type"` // mcq, multiple_choice, true_false, short_answer, code, essay
 	OptionsJSON   StringArray `gorm:"type:text" json:"options"`                   // ["A", "B", "C", "D"]
-	CorrectAnswer string      `gorm:"size:255;not null" json:"correct_answer,omitempty"`
+	CorrectAnswer string      `gorm:"type:text;not null" json:"correct_answer,omitempty"`
 	Points        int         `gorm:"default:5" json:"points"`
 	Order         int         `gorm:"default:0" json:"order"`
 	Explanation   string      `gorm:"type:text" json:"explanation,omitempty"`
@@ -180,7 +195,7 @@ type TestAnswer struct {
 	AttemptID      uint      `gorm:"not null" json:"attempt_id"`
 	QuestionID     uint      `gorm:"not null" json:"question_id"`
 	Question       Question  `gorm:"foreignKey:QuestionID" json:"question,omitempty"`
-	SelectedAnswer string    `gorm:"size:255" json:"selected_answer"`
+	SelectedAnswer string    `gorm:"type:text" json:"selected_answer"`
 	IsCorrect      bool      `gorm:"default:false" json:"is_correct"`
 	PointsEarned   int       `gorm:"default:0" json:"points_earned"`
 	CreatedAt      time.Time `json:"created_at"`

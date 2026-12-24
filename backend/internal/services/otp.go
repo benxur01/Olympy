@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 const OTPTTLSeconds = 300 // 5 minutes
@@ -56,8 +57,10 @@ func VerifyOTP(phone string, purpose string, inputCode string) (bool, error) {
 	var verified bool
 
 	err := database.DB.Transaction(func(tx *gorm.DB) error {
+		// Lock the code so parallel guesses cannot get past the attempts limit.
 		var record models.OTPVerification
-		if err := tx.Where("phone = ? AND purpose = ? AND is_used = ?", phone, purpose, false).
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("phone = ? AND purpose = ? AND is_used = ?", phone, purpose, false).
 			Order("id DESC").
 			First(&record).Error; err != nil {
 			verifyErr = errors.New("tasdiqlash kodi topilmadi yoki eskirgan")

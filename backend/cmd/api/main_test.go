@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"olympy-backend-go/internal/config"
 	"olympy-backend-go/internal/database"
-	"path/filepath"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -18,16 +17,10 @@ func setupTestApp(t *testing.T) (*gin.Engine, *config.Config) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 
-	dbPath := filepath.Join(t.TempDir(), "test.db")
-	cfg := &config.Config{
-		Port:           "8000",
-		DBEngine:       "sqlite",
-		DBName:         dbPath,
-		JWTSecret:      "unit-test-jwt-secret-key",
-		AllowedOrigins: "http://localhost:5173",
-	}
-
-	if _, err := database.InitTestDB(dbPath); err != nil {
+	cfg := newTestConfig(t)
+	if cfg.DBEngine == config.EnginePostgres {
+		initDB(t, cfg)
+	} else if _, err := database.InitTestDB(cfg.DBName); err != nil {
 		t.Fatalf("InitTestDB failed: %v", err)
 	}
 	database.SeedDatabase(database.DB)

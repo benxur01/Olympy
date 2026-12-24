@@ -11,6 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type CreateCenterRequest struct {
@@ -96,7 +97,7 @@ func GetMyCenters(c *gin.Context) {
 	}
 
 	var centers []models.EducationCenter
-	database.DB.Preload("Owner").Where("id IN ?", ids).Find(&centers)
+	database.DB.Preload("Owner").Where("id IN ?", ids).Order("id").Find(&centers)
 	c.JSON(http.StatusOK, serializeCenters(centers))
 }
 
@@ -132,7 +133,7 @@ func GetCenterRouter(cfg *config.Config) gin.HandlerFunc {
 func GetCenter(c *gin.Context) {
 	id := c.Param("id")
 	var center models.EducationCenter
-	if err := database.DB.Preload("Owner").First(&center, id).Error; err != nil {
+	if err := database.DB.Preload("Owner").First(&center, "id = ?", id).Error; err != nil {
 		jsonError(c, http.StatusNotFound, "Markaz topilmadi")
 		return
 	}
@@ -261,7 +262,7 @@ func JoinCenter(c *gin.Context) {
 	}
 
 	var center models.EducationCenter
-	if err := database.DB.First(&center, centerID).Error; err != nil {
+	if err := database.DB.First(&center, "id = ?", centerID).Error; err != nil {
 		jsonError(c, http.StatusNotFound, "Markaz topilmadi")
 		return
 	}
@@ -300,7 +301,7 @@ func JoinCenter(c *gin.Context) {
 func setCenterStatus(c *gin.Context, status string, msgFmt string) {
 	centerID := c.Param("id")
 	var center models.EducationCenter
-	if err := database.DB.Preload("Owner").First(&center, centerID).Error; err != nil {
+	if err := database.DB.Preload("Owner").First(&center, "id = ?", centerID).Error; err != nil {
 		jsonError(c, http.StatusNotFound, "Markaz topilmadi")
 		return
 	}
@@ -379,8 +380,9 @@ func approveMembershipRole(c *gin.Context, role string, msg string) {
 			return err
 		}
 
+		// Lock the row: Save below writes back every column, including coins.
 		var user models.User
-		if err := tx.First(&user, membership.UserID).Error; err != nil {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&user, membership.UserID).Error; err != nil {
 			return err
 		}
 		hasRole := false
@@ -495,7 +497,7 @@ func ListCenterMembers(c *gin.Context) {
 	if status := c.Query("status"); status != "" {
 		query = query.Where("status = ?", status)
 	}
-	query.Find(&members)
+	query.Order("id").Find(&members)
 	c.JSON(http.StatusOK, serializeMemberships(members))
 }
 
@@ -509,7 +511,7 @@ func GetPendingMemberships(c *gin.Context) {
 	if role := c.Query("role"); role != "" {
 		query = query.Where("role = ?", role)
 	}
-	query.Find(&members)
+	query.Order("id").Find(&members)
 	c.JSON(http.StatusOK, serializeMemberships(members))
 }
 
@@ -523,7 +525,7 @@ func GetStaffMemberships(c *gin.Context) {
 	if role := c.Query("role"); role != "" {
 		query = query.Where("role = ?", role)
 	}
-	query.Find(&members)
+	query.Order("id").Find(&members)
 	c.JSON(http.StatusOK, serializeMemberships(members))
 }
 
@@ -537,13 +539,13 @@ func GetStudentMemberships(c *gin.Context) {
 	if status := c.Query("status"); status != "" {
 		query = query.Where("status = ?", status)
 	}
-	query.Find(&members)
+	query.Order("id").Find(&members)
 	c.JSON(http.StatusOK, serializeMemberships(members))
 }
 
 func GetAdminPendingMemberships(c *gin.Context) {
 	var members []models.CenterMembership
-	database.DB.Preload("User").Preload("Center").Where("status = 'pending'").Find(&members)
+	database.DB.Preload("User").Preload("Center").Where("status = 'pending'").Order("id").Find(&members)
 	c.JSON(http.StatusOK, serializeMemberships(members))
 }
 
@@ -564,12 +566,12 @@ func GetCenterStats(c *gin.Context) {
 
 func GetCenterRanking(c *gin.Context) {
 	var centers []models.EducationCenter
-	database.DB.Preload("Owner").Where("status = ?", "approved").Order("rating DESC").Find(&centers)
+	database.DB.Preload("Owner").Where("status = ?", "approved").Order("rating DESC, id").Find(&centers)
 	c.JSON(http.StatusOK, serializeCenters(centers))
 }
 
 func GetCenterRatings(c *gin.Context) {
 	var centers []models.EducationCenter
-	database.DB.Preload("Owner").Where("status = ?", "approved").Order("rating DESC").Find(&centers)
+	database.DB.Preload("Owner").Where("status = ?", "approved").Order("rating DESC, id").Find(&centers)
 	c.JSON(http.StatusOK, gin.H{"results": serializeCenters(centers)})
 }

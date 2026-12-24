@@ -80,7 +80,7 @@ func buildRolesDetail(user models.User) map[string]interface{} {
 	detail := make(map[string]interface{})
 
 	var memberships []models.CenterMembership
-	database.DB.Preload("Center").Where("user_id = ?", user.ID).Find(&memberships)
+	database.DB.Preload("Center").Where("user_id = ?", user.ID).Order("id").Find(&memberships)
 
 	for _, m := range memberships {
 		centerName := m.Center.Name
@@ -122,7 +122,7 @@ func buildRolesDetail(user models.User) map[string]interface{} {
 
 	// Ensure roles listed on user.Roles without explicit membership (e.g. owned centers) stay usable.
 	var ownedCenters []models.EducationCenter
-	database.DB.Where("owner_id = ?", user.ID).Find(&ownedCenters)
+	database.DB.Where("owner_id = ?", user.ID).Order("id").Find(&ownedCenters)
 
 	for _, role := range user.Roles {
 		if _, exists := detail[role]; exists {
@@ -294,7 +294,7 @@ func SerializeOlympiad(o models.Olympiad) gin.H {
 	}
 
 	var qIDs []uint
-	database.DB.Model(&models.Question{}).Where("olympiad_id = ?", o.ID).Order("`order` ASC, id ASC").Pluck("id", &qIDs)
+	database.DB.Model(&models.Question{}).Where("olympiad_id = ?", o.ID).Order(`"order" ASC, id ASC`).Pluck("id", &qIDs)
 	if qIDs == nil {
 		qIDs = []uint{}
 	}

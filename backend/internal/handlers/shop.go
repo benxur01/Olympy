@@ -23,7 +23,7 @@ type AnswerDailyQuestionRequest struct {
 
 func ListRewardProducts(c *gin.Context) {
 	var products []models.RewardProduct
-	if err := database.DB.Where("is_active = ?", true).Find(&products).Error; err != nil {
+	if err := database.DB.Where("is_active = ?", true).Order("id").Find(&products).Error; err != nil {
 		jsonError(c, http.StatusInternalServerError, "Mahsulotlarni yuklashda xatolik")
 		return
 	}

@@ -55,7 +55,7 @@ func ListQuestions(c *gin.Context) {
 		}
 	}
 
-	if err := query.Order("`order` ASC, id ASC").Find(&questions).Error; err != nil {
+	if err := query.Order(`"order" ASC, id ASC`).Find(&questions).Error; err != nil {
 		jsonError(c, http.StatusInternalServerError, "Savollarni yuklashda xatolik")
 		return
 	}
@@ -156,7 +156,7 @@ func UpdateQuestion(c *gin.Context) {
 
 	id := c.Param("id")
 	var q models.Question
-	if err := database.DB.First(&q, id).Error; err != nil {
+	if err := database.DB.First(&q, "id = ?", id).Error; err != nil {
 		jsonError(c, http.StatusNotFound, "Savol topilmadi")
 		return
 	}
@@ -198,7 +198,7 @@ func UpdateQuestion(c *gin.Context) {
 			jsonError(c, http.StatusInternalServerError, "Savolni yangilashda xatolik")
 			return
 		}
-		database.DB.First(&q, id)
+		database.DB.First(&q, "id = ?", id)
 	}
 	c.JSON(http.StatusOK, SerializeQuestion(q, true))
 }
@@ -210,7 +210,7 @@ func DeleteQuestion(c *gin.Context) {
 	}
 	id := c.Param("id")
 	var q models.Question
-	if err := database.DB.First(&q, id).Error; err != nil {
+	if err := database.DB.First(&q, "id = ?", id).Error; err != nil {
 		jsonError(c, http.StatusNotFound, "Savol topilmadi")
 		return
 	}
